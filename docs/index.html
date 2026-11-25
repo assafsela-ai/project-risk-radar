@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="See how one supplier message changes a project launch forecast. An open-source demo that runs in your browser.">
+  <title>Project Risk Radar</title>
+  <link rel="icon" href="./favicon.png" type="image/png">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topline">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span> Project Risk Radar</div>
+      <a class="source-link" href="https://github.com/assafsela-ai/project-risk-radar">View on GitHub <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+  <main class="shell">
+    <section class="overview" aria-labelledby="title">
+      <div class="overview-copy">
+        <p class="eyebrow"><span class="project-icon" aria-hidden="true">◈</span> Project Orbit <span class="separator">/</span> Demo project</p>
+        <h1 id="title">Launch readiness</h1>
+        <p class="subtitle">See how one supplier update can change the launch date.</p>
+        <a class="jump-link" href="#inbox-heading">Go to supplier message <span aria-hidden="true">↓</span></a>
+      </div>
+      <div class="launch-forecast" id="launch-forecast" data-state="on-track">
+        <div class="forecast-top">
+          <span class="eyebrow">Launch forecast</span>
+          <span class="status-pill" id="status-pill">On track</span>
+        </div>
+        <div class="forecast-dates">
+          <strong id="forecast-date">Mar 12</strong>
+          <span id="forecast-delta">Thu · Planned Mar 12</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="workspace">
+      <section class="schedule" aria-labelledby="schedule-heading">
+        <div class="section-head">
+          <div>
+            <h2 id="schedule-heading">Release timeline</h2>
+            <p id="schedule-period">March 2026 · Workdays only</p>
+          </div>
+          <div class="legend" aria-hidden="true"><span>Planned</span><span id="forecast-key" hidden>Forecast</span></div>
+        </div>
+        <div class="timeline-scroll" id="timeline-scroll" role="region" aria-label="Scrollable release timeline">
+          <div class="timeline" id="timeline" aria-hidden="true"></div>
+        </div>
+        <p class="schedule-note"><span aria-hidden="true">↳</span> Acceptance testing starts the workday after data delivery.</p>
+        <details class="date-details">
+          <summary>View timeline as a table</summary>
+          <table>
+            <caption class="visually-hidden">Planned and forecast workday dates</caption>
+            <thead><tr><th scope="col">Task</th><th scope="col">Planned</th><th scope="col">Forecast</th></tr></thead>
+            <tbody id="date-table"></tbody>
+          </table>
+        </details>
+      </section>
+
+      <section class="inbox" aria-labelledby="inbox-heading">
+        <div class="section-head">
+          <div><h2 id="inbox-heading" tabindex="-1">Supplier inbox</h2><p>One new message</p></div>
+          <span class="mail-icon" aria-hidden="true">✉</span>
+        </div>
+        <form id="message-form">
+          <div class="message-card">
+            <div class="sender">
+              <span class="avatar" aria-hidden="true">NB</span>
+              <div><strong>Northbridge Data</strong><span>Migration export update</span></div>
+            </div>
+            <label class="visually-hidden" for="message">Supplier message</label>
+            <textarea rows="5" id="message" maxlength="1000" required spellcheck="false" aria-describedby="message-hint">Quick update: the migration data will now arrive on Thursday, March 12. We had to rerun the export.</textarea>
+          </div>
+          <p class="message-hint" id="message-hint">Edit the message or <button class="text-button" type="button" id="load-buffer">try a shorter delay</button>.</p>
+          <button class="primary" type="submit">Analyze supplier message <span aria-hidden="true">→</span></button>
+        </form>
+        <div class="inbox-foot"><span>Runs in your browser</span><button class="text-button reset" type="button" id="reset">Reset demo</button></div>
+      </section>
+    </div>
+
+    <section class="impact" id="impact" aria-labelledby="impact-heading" data-state="waiting">
+      <div class="impact-head">
+        <span class="impact-icon" aria-hidden="true">↳</span>
+        <div>
+          <h2 id="impact-heading">What changed?</h2>
+          <p id="impact-summary">Analyze the message to see which tasks move and why.</p>
+        </div>
+      </div>
+      <div class="findings" id="findings" hidden>
+        <div>
+          <h3>Source message</h3>
+          <blockquote id="evidence"></blockquote>
+        </div>
+        <div>
+          <h3>Schedule impact</h3>
+          <p id="chain"></p>
+        </div>
+        <div>
+          <h3>Next action</h3>
+          <p id="next-action"></p>
+        </div>
+      </div>
+      <p class="review-hint" id="review-hint" hidden>Use one firm delivery date in March 2026, such as March 12 or 2026-03-12.</p>
+    </section>
+    <p id="announcement" class="visually-hidden" role="status"></p>
+    <noscript><p>Enable JavaScript to run the interactive demo.</p></noscript>
+  </main>
+  <footer class="shell footer">
+    <span>Fictional project data · MIT License</span>
+    <a href="./data/scenario.js" download>Download sample project <span aria-hidden="true">↓</span></a>
+  </footer>
+</body>
+</html>
