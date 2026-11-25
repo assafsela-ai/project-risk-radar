@@ -1,0 +1,5 @@
+id,name,earliest,duration,depends_on,role,owner
+delivery,Hardware delivery,2027-04-19,0,,supplier,Vendor
+setup,Install hardware,2027-04-20,2,delivery:1,,Operations
+checklist,Release checklist,2027-04-19,2,,,Release team
+launch,Site launch,2027-04-21,0,setup|checklist,launch,Project manager

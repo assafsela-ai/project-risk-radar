@@ -2,8 +2,9 @@ import { training } from './data/training.js';
 
 const dayMs = 86_400_000;
 const months = 'January February March April May June July August September October November December'.split(' ');
+const hebrewMonths = 'ינואר פברואר מרץ אפריל מאי יוני יולי אוגוסט ספטמבר אוקטובר נובמבר דצמבר'.split(' ');
 const datePattern = new RegExp(
-  `\\b(?:\\d{4}-\\d{2}-\\d{2}|(?:${months.join('|')})\\s+\\d{1,2}(?:,?\\s+\\d{4})?)\\b`, 'gi',
+  `\\b(?:\\d{4}-\\d{2}-\\d{2}|(?:${months.join('|')})\\s+\\d{1,2}(?:,?\\s+\\d{4})?)\\b|(?<![\\p{L}\\d])\\d{1,2}\\s+ב?(?:${hebrewMonths.join('|')})(?:\\s+\\d{4})?(?![\\p{L}\\d])`, 'giu',
 );
 
 export function dayNumber(iso) {
@@ -26,15 +27,19 @@ function nextWorkday(day) {
   return day;
 }
 
-function addWorkdays(day, count) {
-  for (let step = 0; step < count; step++) day = nextWorkday(day + 1);
-  return day;
+export function addWorkdays(day, count) {
+  const weekdayIndex = new Date(day * dayMs).getUTCDay() - 1;
+  return day + count + Math.floor((weekdayIndex + count) / 5) * 2;
 }
 
-export function workdaysBetween(start, end) {
-  const days = [];
-  for (let day = nextWorkday(start); day <= end; day = nextWorkday(day + 1)) days.push(day);
-  return days;
+export function countWorkdays(start, end) {
+  const first = nextWorkday(start);
+  if (first > end) return 0;
+  const days = end - first + 1;
+  const daysToWeekend = 6 - new Date(first * dayMs).getUTCDay();
+  const leftover = days % 7;
+  return Math.floor(days / 7) * 5 + Math.min(leftover, daysToWeekend)
+    + Math.max(0, leftover - daysToWeekend - 2);
 }
 
 // A zero-day task is a milestone. A zero-day dependency allows a same-day handoff.
@@ -50,8 +55,10 @@ export function schedule(plan, overrides = {}) {
     if (!task) throw new Error(`Unknown dependency: ${id}`);
     visiting.add(id);
     const constraints = task.after.map(({ id: predecessor, lag }) => addWorkdays(resolve(predecessor).end, lag));
-    const start = nextWorkday(Math.max(dayNumber(overrides[id] ?? task.earliest), ...constraints));
+    const earliest = Object.hasOwn(overrides, id) ? overrides[id] : task.earliest;
+    const start = nextWorkday(Math.max(dayNumber(earliest), ...constraints));
     const end = addWorkdays(start, Math.max(0, task.duration - 1));
+    if (end > dayNumber('9999-12-31')) throw new Error(`Task ${id} falls outside the supported calendar.`);
     visiting.delete(id);
     const timing = { start, end };
     dates.set(id, timing);
@@ -93,27 +100,36 @@ export function deliveryScore(sentence) {
 }
 
 function readDate(text, year) {
-  if (/^\d/.test(text)) return dayNumber(text);
-  const [month, date, explicitYear] = text.toLowerCase().split(/[ ,]+/);
-  const monthNumber = months.findIndex((name) => name.toLowerCase() === month) + 1;
+  if (/^\d{4}-/.test(text)) return dayNumber(text);
+  const tokens = text.toLowerCase().split(/[\s,]+/);
+  const hebrew = /^\d/.test(text);
+  const [month, date, explicitYear] = hebrew ? [tokens[1].replace(/^ב/, ''), tokens[0], tokens[2]] : tokens;
+  const names = hebrew ? hebrewMonths : months;
+  const monthNumber = names.findIndex((name) => name.toLowerCase() === month) + 1;
   return dayNumber(`${explicitYear ?? year}-${String(monthNumber).padStart(2, '0')}-${date.padStart(2, '0')}`);
 }
 
-const deliverySubject = /\b(?:data(?:set)?|export|(?:migration )?files?|delivery|shipment|handoff|eta)\b/i;
-const uncertain = /\b(?:if|might|may|could|tentative|unconfirmed|unchanged|not|previously|arrived|received)\b|\?/i;
+const deliverySubject = /\b(?:data(?:set)?|export|files?|deliver(?:y|ed)?|arrive|ship(?:ment)?|send|handoff|eta)\b/i;
+const hebrewDelivery = /(?:^|[^\p{L}])(?:ה?(?:משלוח|אספקה)|יסופקו?|תסופק|יגיעו?|תגיע|נשלח|נמסור|נספק)(?!\p{L})/u;
+const hebrewNonDelivery = /חשבונית|הצעת מחיר|פגישה|דוח סטטוס/u;
+const uncertain = /\b(?:if|might|may|could|tentative|unconfirmed|unchanged|not|previously|arrived|received)\b|\?|(?:^|[^\p{L}])(?:אולי|ייתכן|יתכן|משוער|אם|לא|טרם)(?!\p{L})/iu;
 
 export function extractDelivery(message, plan) {
   const sentences = message.match(/[^.!?\n]+[.!?]?/g) ?? [];
   const candidates = sentences.map((line) => line.trim()).filter((line) =>
-    deliverySubject.test(line) && deliveryScore(line) >= 0.75);
+    (hebrewDelivery.test(line) && !hebrewNonDelivery.test(line))
+    || (deliverySubject.test(line) && deliveryScore(line) >= 0.75));
   const dated = candidates.flatMap((quote) =>
     [...quote.matchAll(datePattern)].map(([text]) => ({ quote, text })));
-  if (dated.length !== 1 || uncertain.test(dated[0].quote)) return null;
+  if (dated.length !== 1 || uncertain.test(dated[0].quote.replace(datePattern, ''))) return null;
 
   const { quote, text } = dated[0];
   try {
-    const day = readDate(text, plan.calendarStart.slice(0, 4));
-    if (day >= dayNumber(plan.calendarStart) && day <= dayNumber(plan.calendarEnd)) return { quote, day };
+    const supplier = plan.tasks.find(({ id }) => id === plan.supplierTaskId);
+    const day = readDate(text, supplier.earliest.slice(0, 4));
+    if (!plan.calendarStart || (day >= dayNumber(plan.calendarStart) && day <= dayNumber(plan.calendarEnd))) {
+      return { quote, day };
+    }
   } catch {
     // An invalid calendar date needs a human check.
   }
@@ -125,9 +141,14 @@ export function analyzeMessage(message, plan) {
   const evidence = extractDelivery(message, plan);
   if (!evidence) return { status: 'review', forecast: baseline, evidence };
 
-  const forecast = schedule(plan, { [plan.supplierTaskId]: isoDate(evidence.day) });
+  let forecast;
+  try {
+    forecast = schedule(plan, { [plan.supplierTaskId]: isoDate(evidence.day) });
+  } catch {
+    return { status: 'review', forecast: baseline, evidence: null };
+  }
   const planned = baseline.get(plan.launchId).end;
   const projected = forecast.get(plan.launchId).end;
-  const delay = workdaysBetween(planned + 1, projected).length;
-  return { status: delay ? 'risk' : 'on-track', forecast, evidence, delay };
+  const delay = projected < planned ? -countWorkdays(projected + 1, planned) : countWorkdays(planned + 1, projected);
+  return { status: delay > 0 ? 'risk' : 'on-track', forecast, evidence, delay };
 }

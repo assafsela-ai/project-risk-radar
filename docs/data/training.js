@@ -19,6 +19,11 @@ export const training = {
     'the vendor confirmed it will send the data on date',
     'the earliest we can hand over the export is date',
     'the migration data will now be ready for handoff on date',
+    'the hardware will arrive on date',
+    'we will deliver the equipment on date',
+    'the new eta is date',
+    'the shipment has been rescheduled for date',
+    'we will send the replacement parts on date',
   ],
   other: [
     'the finance meeting is on date',
@@ -39,5 +44,10 @@ export const training = {
     'the launch meeting will take place on date',
     'the new date for the training course is date',
     'the delivery contact is out of the office on date',
+    'we will send the updated quote on date',
+    'the supplier will deliver a presentation on date',
+    'the supplier delivers the support report on date',
+    'please pay the invoice by date',
+    'we will review the equipment before date',
   ],
 };

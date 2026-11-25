@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="See how one supplier message changes a project launch forecast. An open-source demo that runs in your browser.">
+  <meta http-equiv="Content-Security-Policy" content="form-action 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'">
   <title>Project Risk Radar</title>
   <link rel="icon" href="./favicon.png" type="image/png">
   <link rel="stylesheet" href="./style.css">
@@ -19,7 +20,7 @@
   <main class="shell">
     <section class="overview" aria-labelledby="title">
       <div class="overview-copy">
-        <p class="eyebrow"><span class="project-icon" aria-hidden="true">◈</span> Project Orbit <span class="separator">/</span> Demo project</p>
+        <p class="eyebrow"><span class="project-icon" aria-hidden="true">◈</span> <bdi id="project-name">Project Orbit</bdi> <span class="separator">/</span> <span id="project-type">Demo project</span></p>
         <h1 id="title">Launch readiness</h1>
         <p class="subtitle">See how one supplier update can change the launch date.</p>
         <a class="jump-link" href="#inbox-heading">Go to supplier message <span aria-hidden="true">↓</span></a>
@@ -36,6 +37,22 @@
       </div>
     </section>
 
+    <details class="project-import" id="project-import">
+      <summary id="import-heading">Use your own project</summary>
+      <form id="project-form" method="post" aria-labelledby="import-heading">
+        <p id="csv-help">Start with the template. Mark one row as <code>supplier</code> and one as <code>launch</code>. Your file stays in this tab.</p>
+        <div class="import-controls">
+          <div class="file-field">
+            <label for="project-file">Project CSV (required)</label>
+            <input id="project-file" name="project-file" type="file" accept=".csv,text/csv" required aria-describedby="csv-help csv-error">
+          </div>
+          <button class="import-button" type="submit">Load project</button>
+          <a href="./data/project-template.csv" download>Download CSV template</a>
+        </div>
+        <p id="csv-error" class="import-error" role="alert"></p>
+      </form>
+    </details>
+
     <div class="workspace">
       <section class="schedule" aria-labelledby="schedule-heading">
         <div class="section-head">
@@ -48,7 +65,7 @@
         <div class="timeline-scroll" id="timeline-scroll" role="region" aria-label="Scrollable release timeline">
           <div class="timeline" id="timeline" aria-hidden="true"></div>
         </div>
-        <p class="schedule-note"><span aria-hidden="true">↳</span> Acceptance testing starts the workday after data delivery.</p>
+        <p class="schedule-note"><span aria-hidden="true">↳</span> <span id="schedule-note">Acceptance testing starts the workday after data delivery.</span></p>
         <details class="date-details">
           <summary>View timeline as a table</summary>
           <table>
@@ -61,19 +78,22 @@
 
       <section class="inbox" aria-labelledby="inbox-heading">
         <div class="section-head">
-          <div><h2 id="inbox-heading" tabindex="-1">Supplier inbox</h2><p>One new message</p></div>
+          <div><h2 id="inbox-heading" tabindex="-1">Supplier inbox</h2><p id="inbox-subtitle">One new message</p></div>
           <span class="mail-icon" aria-hidden="true">✉</span>
         </div>
-        <form id="message-form">
+        <form id="message-form" method="post" aria-labelledby="inbox-heading">
           <div class="message-card">
-            <div class="sender">
+            <div class="sender" id="demo-sender">
               <span class="avatar" aria-hidden="true">NB</span>
               <div><strong>Northbridge Data</strong><span>Migration export update</span></div>
             </div>
-            <label class="visually-hidden" for="message">Supplier message</label>
-            <textarea rows="5" id="message" maxlength="1000" required spellcheck="false" aria-describedby="message-hint">Quick update: the migration data will now arrive on Thursday, March 12. We had to rerun the export.</textarea>
+            <label class="visually-hidden" id="message-label" for="message">Supplier message</label>
+            <textarea rows="5" id="message" name="message" dir="auto" maxlength="10000" required aria-describedby="message-hint">Quick update: the migration data will now arrive on Thursday, March 12. We had to rerun the export.</textarea>
           </div>
-          <p class="message-hint" id="message-hint">Edit the message or <button class="text-button" type="button" id="load-buffer">try a shorter delay</button>.</p>
+          <div class="message-hint" id="message-hint">
+            <span id="demo-hint">Edit the message or <button class="text-button" type="button" id="load-buffer">try a shorter delay</button>.</span>
+            <span id="imported-hint" hidden>Paste a message in English or Hebrew with one firm delivery date. Use YYYY-MM-DD to include the year.</span>
+          </div>
           <button class="primary" type="submit">Analyze supplier message <span aria-hidden="true">→</span></button>
         </form>
         <div class="inbox-foot"><span>Runs in your browser</span><button class="text-button reset" type="button" id="reset">Reset demo</button></div>
@@ -91,7 +111,7 @@
       <div class="findings" id="findings" hidden>
         <div>
           <h3>Source message</h3>
-          <blockquote id="evidence"></blockquote>
+          <blockquote id="evidence" dir="auto"></blockquote>
         </div>
         <div>
           <h3>Schedule impact</h3>
@@ -109,7 +129,7 @@
   </main>
   <footer class="shell footer">
     <span>Fictional project data · MIT License</span>
-    <a href="./data/scenario.js" download>Download sample project <span aria-hidden="true">↓</span></a>
+    <a href="./data/project-template.csv" download>Download CSV template <span aria-hidden="true">↓</span></a>
   </footer>
 </body>
 </html>
