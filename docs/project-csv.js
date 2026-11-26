@@ -58,7 +58,7 @@ function workdays(value, label) {
   return Number(value);
 }
 
-export function parseProjectCsv(csv) {
+export function parseProjectCsv(csv, calendar) {
   const source = csv.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n') + '\n';
   const headerLine = source.split('\n').find((line) => line.trim()) ?? '';
   const separator = headerLine.includes(',') ? ',' : ';';
@@ -111,6 +111,6 @@ export function parseProjectCsv(csv) {
 
   if (!roles.supplier || !roles.launch) throw new Error('Mark one row as supplier and one row as launch in the role column.');
   const plan = { tasks, launchId: roles.launch, supplierTaskId: roles.supplier };
-  schedule(plan);
+  schedule(plan, {}, calendar);
   return plan;
 }

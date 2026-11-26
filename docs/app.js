@@ -1,5 +1,5 @@
 import { scenario, samples } from './data/scenario.js';
-import { addWorkdays, analyzeMessage, countWorkdays, dayNumber, isoDate, schedule } from './engine.js';
+import { analyzeMessage, createWorkCalendar, dayNumber, isoDate, mondayToFriday, schedule, sundayToThursday } from './engine.js';
 import { maxFileBytes, parseProjectCsv } from './project-csv.js';
 
 const get = (id) => document.getElementById(id);
@@ -8,8 +8,15 @@ const timeline = get('timeline');
 const scrollRegion = get('timeline-scroll');
 const fileInput = get('project-file');
 const csvError = get('csv-error');
+const workweek = get('workweek');
+const workweekForm = get('workweek-form');
+const workweekError = get('workweek-error');
+const workdayInputs = [...workweekForm.querySelectorAll('input[name="workday"]')];
+const workweekPresets = { 'mon-fri': mondayToFriday, 'sun-thu': sundayToThursday };
+const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 let project = scenario;
-let baseline = schedule(project);
+let calendar = createWorkCalendar();
+let baseline = schedule(project, {}, calendar);
 const shortDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const fullDate = new Intl.DateTimeFormat('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
 const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' });
@@ -39,10 +46,10 @@ function renderTimeline(forecast, planned) {
   const timings = [...baseline.values(), ...forecast.values()];
   const start = Math.min(...timings.map((timing) => timing.start));
   const end = Math.max(...timings.map((timing) => timing.end), project === scenario ? dayNumber('2026-03-16') : start);
-  const total = countWorkdays(start, end);
+  const total = calendar.count(start, end);
   const groupSize = Math.ceil(total / 18);
-  const days = Array.from({ length: Math.ceil(total / groupSize) }, (_, index) => addWorkdays(start, index * groupSize));
-  const column = (day) => Math.floor((countWorkdays(start, day) - 1) / groupSize) + 1;
+  const days = Array.from({ length: Math.ceil(total / groupSize) }, (_, index) => calendar.add(start, index * groupSize));
+  const column = (day) => Math.floor((calendar.count(start, day) - 1) / groupSize) + 1;
   const firstMonth = month.format(new Date(isoDate(start)));
   const lastDate = isoDate(end);
   const lastMonth = month.format(new Date(lastDate));
@@ -154,7 +161,10 @@ function render({ status, forecast, evidence, delay }) {
     const launchTask = project.tasks.find(({ id }) => id === project.launchId);
     const tasks = shifted.slice(0, 3).map(({ id, name }) => `${name} ${dateRange(forecast.get(id))}`);
     if (shifted.length > tasks.length) tasks.push(`${shifted.length - tasks.length} more task(s) in the timeline`);
-    get('chain').textContent = [`${supplier.name} ETA ${delivery}`, ...tasks, `${launchTask.name} ${launch}`].join(' → ') + '.';
+    const scheduled = forecast.get(supplier.id).start;
+    const deliveryStep = `${supplier.name} ETA ${delivery}`
+      + (scheduled !== evidence.day ? ` (scheduled ${dateLabel(scheduled)})` : '');
+    get('chain').textContent = [deliveryStep, ...tasks, `${launchTask.name} ${launch}`].join(' → ') + '.';
     get('next-action').textContent = risk
       ? 'Ask the supplier if they can deliver earlier. Confirm a revised launch date with the release team if the ETA holds.'
       : 'Confirm the handoff with the supplier before updating the launch plan.';
@@ -168,8 +178,8 @@ function renderPlan() {
 }
 
 function loadProject(plan, filename) {
+  baseline = schedule(plan, {}, calendar);
   project = plan;
-  baseline = schedule(plan);
   const imported = plan !== scenario;
   const supplier = plan.tasks.find(({ id }) => id === plan.supplierTaskId);
   const launch = plan.tasks.find(({ id }) => id === plan.launchId);
@@ -199,6 +209,49 @@ function clearFileError() {
   csvError.textContent = '';
 }
 
+function fillWorkdays(days) {
+  for (const input of workdayInputs) input.checked = days.includes(Number(input.value));
+  workweekError.textContent = '';
+}
+
+function describeWorkdays(days) {
+  if (days.length === 7) return 'Every day';
+  if (days.join() === mondayToFriday.join()) return 'Mon–Fri';
+  if (days.join() === sundayToThursday.join()) return 'Sun–Thu';
+  return days.map((day) => dayNames[day]).join(', ');
+}
+
+for (const button of workweekForm.querySelectorAll('[data-workweek]')) {
+  button.addEventListener('click', () => fillWorkdays(workweekPresets[button.dataset.workweek]));
+}
+workweekForm.addEventListener('change', () => { workweekError.textContent = ''; });
+workweekForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const selected = new FormData(workweekForm).getAll('workday').map(Number);
+  let nextCalendar;
+  let nextBaseline;
+  try {
+    nextCalendar = createWorkCalendar(selected);
+    nextBaseline = schedule(project, {}, nextCalendar);
+  } catch (error) {
+    workweekError.textContent = error.message;
+    workdayInputs[0].focus();
+    return;
+  }
+
+  const hadAnalysis = get('impact').dataset.state !== 'waiting';
+  calendar = nextCalendar;
+  baseline = nextBaseline;
+  const label = describeWorkdays(calendar.days);
+  get('active-workdays').textContent = label;
+  scrollRegion.scrollLeft = 0;
+  if (hadAnalysis) render(analyzeMessage(message.value, project, calendar));
+  else renderPlan();
+  workweek.open = false;
+  get('workweek-heading').focus();
+  get('announcement').textContent = `Workdays updated to ${label}. ${get('status-pill').textContent}. Launch forecast ${get('forecast-date').textContent}.`;
+});
+
 fileInput.addEventListener('change', clearFileError);
 get('project-form').addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -217,7 +270,7 @@ get('project-form').addEventListener('submit', async (event) => {
     } catch {
       throw new Error('Save your file as a UTF-8 encoded CSV and try again.');
     }
-    const plan = parseProjectCsv(csv);
+    const plan = parseProjectCsv(csv, calendar);
     loadProject(plan, file.name);
     fileInput.value = '';
     get('project-import').open = false;
@@ -235,7 +288,7 @@ get('project-form').addEventListener('submit', async (event) => {
 
 get('message-form').addEventListener('submit', (event) => {
   event.preventDefault();
-  render(analyzeMessage(message.value, project));
+  render(analyzeMessage(message.value, project, calendar));
 });
 
 get('load-buffer').addEventListener('click', () => {
@@ -247,6 +300,10 @@ get('load-buffer').addEventListener('click', () => {
 get('reset').addEventListener('click', () => {
   get('project-form').reset();
   clearFileError();
+  calendar = createWorkCalendar();
+  fillWorkdays(calendar.days);
+  get('active-workdays').textContent = describeWorkdays(calendar.days);
+  workweek.open = false;
   loadProject(scenario);
   get('announcement').textContent = 'Demo reset. The planned March 12 launch is on track.';
 });

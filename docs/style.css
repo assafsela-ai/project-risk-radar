@@ -94,6 +94,34 @@ h2 { font-size: 1.12rem; line-height: 1.25; letter-spacing: -.025em; margin: 0; 
 .legend span::before { content: ""; width: .7rem; height: .5rem; border-radius: .15rem; background: #dcd0f8; border: 1px solid #a58bd8; }
 #forecast-key::before { background: #edbe7e; border-color: var(--risk-marker); }
 
+.workweek {
+  margin: 0 1.15rem .7rem;
+  border: 1px solid var(--line);
+  border-radius: .55rem;
+  background: #f7f5fb;
+}
+.workweek summary { cursor: pointer; min-block-size: 2.75rem; padding: .7rem .75rem; color: var(--accent-deep); font-size: .81rem; font-weight: 700; }
+#active-workdays { margin-inline-start: .4rem; color: var(--muted); font-weight: 600; }
+#workweek-form { padding: 0 .75rem .75rem; }
+.workweek-presets, .weekdays { display: flex; flex-wrap: wrap; gap: .35rem; }
+.workweek-presets button {
+  min-block-size: 2.75rem;
+  padding-inline: .65rem;
+  border: 1px solid #b7a5dc;
+  border-radius: .4rem;
+  background: var(--surface);
+  color: var(--accent-deep);
+  font: inherit;
+  font-size: .81rem;
+  font-weight: 700;
+}
+.workweek-presets button:hover { background: var(--purple-soft); }
+.workweek fieldset { min-inline-size: 0; border: 0; padding: 0; margin: .65rem 0 .45rem; }
+.workweek legend { margin-bottom: .2rem; padding: 0; font-size: .8rem; font-weight: 700; }
+.weekdays label { display: inline-flex; align-items: center; gap: .35rem; min-block-size: 2.75rem; min-inline-size: 2.75rem; padding-inline: .25rem; cursor: pointer; font-size: .82rem; }
+.weekdays input { accent-color: var(--accent); inline-size: 1.15em; block-size: 1.15em; margin: 0; cursor: pointer; }
+.workweek .import-button { margin-block-start: .35rem; min-block-size: 2.75rem; font-size: .83rem; }
+
 .timeline-scroll { overflow: auto; margin-inline: 1.15rem; border: 1px solid var(--line); border-radius: .65rem; }
 .timeline { min-inline-size: calc(10.5rem + var(--columns, 6) * 3rem); }
 .timeline-row { display: grid; grid-template-columns: 10.5rem minmax(0, 1fr); min-block-size: 3.35rem; border-top: 1px solid var(--line); }
@@ -170,7 +198,7 @@ h2 { font-size: 1.12rem; line-height: 1.25; letter-spacing: -.025em; margin: 0; 
   .timeline-row { grid-template-columns: 6.7rem minmax(0, 1fr); }
   .task-name { padding-inline: .45rem; }
   .schedule .section-head { padding-inline: .85rem; }
-  .timeline-scroll, .schedule-note, .date-details { margin-inline: .85rem; }
+  .timeline-scroll, .schedule-note, .date-details, .workweek { margin-inline: .85rem; }
   .inbox { padding: .85rem; }
 }
 @media (prefers-reduced-motion: reduce) {

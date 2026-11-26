@@ -17,33 +17,47 @@ export function isoDate(day) {
   return new Date(day * dayMs).toISOString().slice(0, 10);
 }
 
-function workday(day) {
-  const weekday = new Date(day * dayMs).getUTCDay();
-  return weekday !== 0 && weekday !== 6;
+export const mondayToFriday = Object.freeze([1, 2, 3, 4, 5]);
+export const sundayToThursday = Object.freeze([0, 1, 2, 3, 4]);
+
+export function createWorkCalendar(days = mondayToFriday) {
+  const selected = new Set(days);
+  if (!selected.size) throw new Error('Choose at least one workday.');
+  if ([...selected].some((day) => !Number.isInteger(day) || day < 0 || day > 6)) {
+    throw new Error('Choose workdays from Sunday through Saturday.');
+  }
+
+  const isWorkday = (day) => selected.has(new Date(day * dayMs).getUTCDay());
+
+  function next(day) {
+    while (!isWorkday(day)) day++;
+    return day;
+  }
+
+  function add(day, workdays) {
+    let result = next(day) + Math.floor(workdays / selected.size) * 7;
+    for (let remaining = workdays % selected.size; remaining > 0; remaining--) result = next(result + 1);
+    return result;
+  }
+
+  function count(start, end) {
+    if (end < start) return 0;
+    const length = end - start + 1;
+    const weeks = Math.floor(length / 7);
+    let result = weeks * selected.size;
+    for (let day = start + weeks * 7; day <= end; day++) {
+      if (isWorkday(day)) result++;
+    }
+    return result;
+  }
+
+  return { days: Object.freeze([...selected].sort((a, b) => a - b)), next, add, count };
 }
 
-function nextWorkday(day) {
-  while (!workday(day)) day++;
-  return day;
-}
-
-export function addWorkdays(day, count) {
-  const weekdayIndex = new Date(day * dayMs).getUTCDay() - 1;
-  return day + count + Math.floor((weekdayIndex + count) / 5) * 2;
-}
-
-export function countWorkdays(start, end) {
-  const first = nextWorkday(start);
-  if (first > end) return 0;
-  const days = end - first + 1;
-  const daysToWeekend = 6 - new Date(first * dayMs).getUTCDay();
-  const leftover = days % 7;
-  return Math.floor(days / 7) * 5 + Math.min(leftover, daysToWeekend)
-    + Math.max(0, leftover - daysToWeekend - 2);
-}
+const defaultCalendar = createWorkCalendar();
 
 // A zero-day task is a milestone. A zero-day dependency allows a same-day handoff.
-export function schedule(plan, overrides = {}) {
+export function schedule(plan, overrides = {}, calendar = defaultCalendar) {
   const byId = new Map(plan.tasks.map((task) => [task.id, task]));
   const dates = new Map();
   const visiting = new Set();
@@ -54,10 +68,10 @@ export function schedule(plan, overrides = {}) {
     const task = byId.get(id);
     if (!task) throw new Error(`Unknown dependency: ${id}`);
     visiting.add(id);
-    const constraints = task.after.map(({ id: predecessor, lag }) => addWorkdays(resolve(predecessor).end, lag));
+    const constraints = task.after.map(({ id: predecessor, lag }) => calendar.add(resolve(predecessor).end, lag));
     const earliest = Object.hasOwn(overrides, id) ? overrides[id] : task.earliest;
-    const start = nextWorkday(Math.max(dayNumber(earliest), ...constraints));
-    const end = addWorkdays(start, Math.max(0, task.duration - 1));
+    const start = calendar.next(Math.max(dayNumber(earliest), ...constraints));
+    const end = calendar.add(start, Math.max(0, task.duration - 1));
     if (end > dayNumber('9999-12-31')) throw new Error(`Task ${id} falls outside the supported calendar.`);
     visiting.delete(id);
     const timing = { start, end };
@@ -136,19 +150,19 @@ export function extractDelivery(message, plan) {
   return null;
 }
 
-export function analyzeMessage(message, plan) {
-  const baseline = schedule(plan);
+export function analyzeMessage(message, plan, calendar = defaultCalendar) {
+  const baseline = schedule(plan, {}, calendar);
   const evidence = extractDelivery(message, plan);
   if (!evidence) return { status: 'review', forecast: baseline, evidence };
 
   let forecast;
   try {
-    forecast = schedule(plan, { [plan.supplierTaskId]: isoDate(evidence.day) });
+    forecast = schedule(plan, { [plan.supplierTaskId]: isoDate(evidence.day) }, calendar);
   } catch {
     return { status: 'review', forecast: baseline, evidence: null };
   }
   const planned = baseline.get(plan.launchId).end;
   const projected = forecast.get(plan.launchId).end;
-  const delay = projected < planned ? -countWorkdays(projected + 1, planned) : countWorkdays(planned + 1, projected);
+  const delay = projected < planned ? -calendar.count(projected + 1, planned) : calendar.count(planned + 1, projected);
   return { status: delay > 0 ? 'risk' : 'on-track', forecast, evidence, delay };
 }

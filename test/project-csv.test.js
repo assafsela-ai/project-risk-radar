@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { analyzeMessage, isoDate, schedule } from '../docs/engine.js';
+import { analyzeMessage, createWorkCalendar, isoDate, schedule, sundayToThursday } from '../docs/engine.js';
 import { parseProjectCsv } from '../docs/project-csv.js';
 
 const template = readFileSync(new URL('../docs/data/project-template.csv', import.meta.url), 'utf8');
@@ -26,6 +26,14 @@ test('an imported project can move earlier when the supplier was on the critical
   const result = analyzeMessage('The hardware will arrive on April 19, 2027.', plan);
   assert.equal(result.status, 'on-track');
   assert.equal(result.delay, -3);
+});
+
+test('the selected calendar also governs a project loaded from CSV', () => {
+  const calendar = createWorkCalendar(sundayToThursday);
+  const plan = parseProjectCsv(template, calendar);
+  const result = analyzeMessage('The hardware will arrive on April 21, 2027.', plan, calendar);
+  assert.equal(isoDate(result.forecast.get('launch').end), '2027-04-25');
+  assert.equal(result.delay, 2);
 });
 
 test('quoted cells, escaped quotes, BOM, CRLF, and semicolon separators are accepted', () => {

@@ -34,11 +34,17 @@ Your file and message are read in the tab. The app does not send or store either
 
 The importer accepts comma or semicolon separators and up to 200 tasks in a file of up to 256 KB. Link the supplier milestone to its downstream tasks so a supplier change can flow through to launch.
 
+## Set your workdays
+
+Open **Workdays** above the timeline. Pick **Mon–Fri**, **Sun–Thu**, or any set of weekdays, then select **Apply workdays**. The plan and any forecast you already ran update immediately. The selected days also apply when you load a CSV in the same tab.
+
+Try the demo with “The migration data will now arrive on March 11.” The forecast is Friday, March 13 on Mon–Fri and Sunday, March 15 on Sun–Thu. Resetting the demo or refreshing the page restores Mon–Fri.
+
 ## How it works
 
 - A small Naive Bayes text classifier runs in the browser. It learns from the [fictional English examples](docs/data/training.js) and identifies sentences likely to contain a supplier delivery update.
 - The date parser accepts ISO dates and written English or Hebrew dates. Hebrew delivery phrases are matched with rules. A written date without a year uses the supplier milestone's planned year. The built-in scenario uses a March 9–31 window. For unclear messages, the app asks for review and shows the original plan.
-- The [schedule engine](docs/engine.js) applies task dependencies and a Monday-to-Friday calendar. The project records weekend deliveries on the next workday. Acceptance testing starts the workday after the recorded delivery, and launch can follow testing on the same day.
+- The [schedule engine](docs/engine.js) applies task dependencies and the selected workweek. It moves deliveries on days off to the next workday. In the demo, acceptance testing starts the workday after the scheduled delivery, and launch can follow testing on the same day.
 
 ## Run locally
 
